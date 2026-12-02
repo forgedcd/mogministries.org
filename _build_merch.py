@@ -21,7 +21,8 @@ def build_merch():
             "handle": product["handle"],
             "price": float(product["priceRangeV2"]["minVariantPrice"]["amount"]),
             "category": category,
-            "image": f"./assets/{product['handle']}.webp",
+            "image": product.get("image", f"./assets/{product['handle']}.webp"),
+            "publishedAt": product.get("publishedAt"),
         })
     html = (ROOT / "_merch_template.html").read_text(encoding="utf-8")
     commerce = (ROOT / "_merch_commerce.js").read_text(encoding="utf-8")

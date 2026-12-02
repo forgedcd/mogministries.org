@@ -1,5 +1,19 @@
 [
   {
+    "title": "Athletic MOG GOLF Jacket",
+    "handle": "athletic-mog-golf-jacket",
+    "priceRangeV2": {"minVariantPrice": {"amount": "80.68", "currencyCode": "USD"}},
+    "publishedAt": "2026-12-02T05:17:52Z",
+    "image": "https://cdn.shopify.com/s/files/1/0839/9080/6679/files/f26fb21bb5074a7992f255edd6fa560b_800x.png?v=1796188668"
+  },
+  {
+    "title": "Satan A Hoe Heavyweight T-Shirt",
+    "handle": "satan-a-hoe-heavyweight-t-shirt",
+    "priceRangeV2": {"minVariantPrice": {"amount": "61.14", "currencyCode": "USD"}},
+    "publishedAt": "2026-12-02T05:14:53Z",
+    "image": "https://cdn.shopify.com/s/files/1/0839/9080/6679/files/8e32934ed3b84a62a0af210abcd63417_800x.png?v=1796188488"
+  },
+  {
     "title": "MOG Quarter Zip Pullover",
     "handle": "mog-quarter-zip-pullover",
     "priceRangeV2": {

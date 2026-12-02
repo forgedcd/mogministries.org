@@ -260,19 +260,29 @@
  async function updateCatalog(){
   const node=qs('#catalog-status');
   try{
-   const data=await gql('query Catalog { products(first:100) { nodes {handle availableForSale priceRange {minVariantPrice {amount currencyCode}}} pageInfo {hasNextPage}}}');
-   if(data.products.pageInfo.hasNextPage)throw Error('Catalog pagination needs review.');
-   let changed=0;
-   for(const p of window.MOGCatalog.products){
-    const live=data.products.nodes.find(n=>n.handle===p.handle);
-    if(live&&live.priceRange.minVariantPrice.currencyCode==='USD'){p.price=Number(live.priceRange.minVariantPrice.amount);p.liveAvailable=live.availableForSale;changed++}
-   }
+   const products=window.MOGCatalog.products,saved=new Map(products.map(p=>[p.handle,p])),live=new Map(),seen=new Set();
+   let after=null;
+   do{
+    const data=await gql(`query Catalog($after:String){products(first:100,after:$after,sortKey:ID){nodes{handle title productType publishedAt availableForSale featuredImage{url(transform:{maxWidth:800})} priceRange{minVariantPrice{amount currencyCode}}} pageInfo{hasNextPage endCursor}}}`,{after});
+    for(const p of data.products.nodes){
+     const old=saved.get(p.handle),min=p.priceRange.minVariantPrice;
+     if(min.currencyCode!=='USD')throw Error('Unexpected catalog currency');
+     const keywords=`${p.title} ${p.productType}`;
+     live.set(p.handle,{handle:p.handle,title:p.title,publishedAt:p.publishedAt,price:Number(min.amount),liveAvailable:p.availableForSale,
+      image:p.featuredImage?.url||old?.image||'',category:old?.category||(/\b(hats?|caps?|beanies?|headwear)\b|flat bill/i.test(keywords)?'Headwear':/sticker|accessor|tote|mug/i.test(keywords)?'Accessories':'Apparel')});
+    }
+    if(!data.products.pageInfo.hasNextPage)break;
+    after=data.products.pageInfo.endCursor;
+    if(!after||seen.has(after))throw Error('Incomplete catalog page');
+    seen.add(after);
+   }while(true);
+   products.splice(0,products.length,...live.values());
    window.MOGCatalog.render();
    const hero=window.MOGCatalog.products.find(p=>p.handle==='prophet-t-shirt');
    const feature=window.MOGCatalog.products.find(p=>p.handle==='mog-fur-jacket');
    if(hero)qs('.product-caption button').textContent=`New release / Prophet T-Shirt · ${money(hero.price)} ↗`;
    if(feature)qs('.feature-price').textContent=`From ${money(feature.price)} USD`;
-   node.textContent=changed===window.MOGCatalog.products.length?'Live Shopify prices checked. Select a piece to check options and add to your cart.':'Some catalog prices are saved estimates. Live prices and availability are checked when you select a piece.';
+   node.textContent='Collection synced with Shopify. Select a piece to check options and add to your cart.';
   }catch{
    node.textContent='Live catalog check unavailable. Saved prices are estimates; options must load from Shopify before you can add to cart.';node.classList.add('catalog-offline');
   }

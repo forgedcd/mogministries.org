@@ -125,15 +125,19 @@ dialog{position:fixed;border:1px solid #ffffff33;background:#101315;color:var(--
  const grid=document.querySelector('#products'), count=document.querySelector('.result-count'), more=document.querySelector('#load-more');
  let category='All',query='',sort='featured',limit=8;
  const featured=['mog-fur-jacket','wog-crop-sweater','mog-golf-sweater','mog-golf-polo','mog-golf-jersey','mog-golf-gym-shorts','mog-golf-sweater-1','prophet-t-shirt'];
- const ordered=[...catalog].sort((a,b)=>(featured.includes(a.handle)?featured.indexOf(a.handle):99)-(featured.includes(b.handle)?featured.indexOf(b.handle):99));
+ // Later launches lead; keep the original collection's editorial order behind them.
+ const launchTime=p=>Math.max(0,(Date.parse(p.publishedAt)||0)-Date.parse('2026-10-31T00:00:00Z'));
+ const featureRank=p=>featured.includes(p.handle)?featured.indexOf(p.handle):99;
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function render(){
+  const ordered=[...catalog].sort((a,b)=>launchTime(b)-launchTime(a)||featureRank(a)-featureRank(b));
+  const releases=new Set([...featured,...ordered.filter(launchTime).slice(0,8).map(p=>p.handle)]);
   let products=ordered.filter(p=>(category==='All'||p.category===category)&&p.title.toLowerCase().includes(query));
   if(sort==='price-up')products.sort((a,b)=>a.price-b.price);
   if(sort==='price-down')products.sort((a,b)=>b.price-a.price);
   if(sort==='name')products.sort((a,b)=>a.title.localeCompare(b.title));
   count.textContent=`Showing ${Math.min(limit,products.length)} of ${products.length} pieces`;
-  grid.innerHTML=products.slice(0,limit).map(p=>`<button class="product-card" data-product="${escape(p.handle)}" aria-label="View ${escape(p.title)}"><span class="product-photo">${featured.includes(p.handle)?'<span class="new-release">New release</span>':''}<img src="${escape(p.image)}" alt="${escape(p.title)}" width="600" height="600" loading="lazy"><span class="quick" aria-hidden="true">↗</span></span><span class="product-meta"><span class="product-name">${escape(p.title)}</span><span class="product-price"><small>From</small>${money(p.price)}</span></span><span class="product-category">${escape(p.category)}</span></button>`).join('');
+  grid.innerHTML=products.slice(0,limit).map(p=>`<button class="product-card" data-product="${escape(p.handle)}" aria-label="View ${escape(p.title)}"><span class="product-photo">${releases.has(p.handle)?'<span class="new-release">New release</span>':''}${p.image?`<img src="${escape(p.image)}" alt="${escape(p.title)}" width="600" height="600" loading="lazy">`:''}<span class="quick" aria-hidden="true">↗</span></span><span class="product-meta"><span class="product-name">${escape(p.title)}</span><span class="product-price"><small>From</small>${money(p.price)}</span></span><span class="product-category">${escape(p.category)}</span></button>`).join('');
   if(!products.length)grid.innerHTML='<div class="empty">No pieces match your search.<button class="btn outline" id="reset-search">Clear filters</button></div>';
   more.hidden=limit>=products.length;
  }
