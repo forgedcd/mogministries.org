@@ -818,12 +818,12 @@ _cp = ROOT / "courses.html"
 _ch = _cp.read_text(encoding="utf-8")
 _ch = _ch.replace(
     '    <link rel="stylesheet" href="./style.css" />\n',
-    '    <link rel="stylesheet" href="./style.css" />\n    <link rel="stylesheet" href="./assets/courses/courses.css?v=2" />\n    <meta name="mog-courses-api" content="https://mog-courses-api-nbse.onrender.com" />\n',
+    '    <link rel="stylesheet" href="./style.css" />\n    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Pinyon+Script&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet" />\n    <link rel="stylesheet" href="./assets/courses/courses.css?v=3" />\n    <meta name="mog-courses-api" content="https://mog-courses-api-nbse.onrender.com" />\n',
     1,
 )
 _ch = _ch.replace(
     '    <script src="./app.js" defer></script>\n',
-    '    <script src="./app.js" defer></script>\n    <script src="./assets/courses/rewarder.js?v=2" defer></script>\n    <script src="./assets/courses/courses.js?v=2" defer></script>\n',
+    '    <script src="./app.js" defer></script>\n    <script src="./assets/courses/rewarder.js?v=3" defer></script>\n    <script src="./assets/courses/courses.js?v=3" defer></script>\n',
     1,
 )
 _cp.write_text(_ch, encoding="utf-8")

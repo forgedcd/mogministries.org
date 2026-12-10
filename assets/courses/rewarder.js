@@ -7,6 +7,7 @@ window.MOG_COURSES.rewarder = {
   subtitle: 'Faith, Atonement, and the Motivation of Prayer',
   series: 'Spiritual Formation & the Doctrine of God',
   instructor: 'Frank Ortega',
+  code: 'RW',
   text: 'Hebrews 11:6',
   length: 'About 50 minutes · 10 sections',
   summary: 'Your picture of God determines your practice of prayer. Not your discipline, not your willpower, not your schedule. This course walks through Hebrews 11:6, breaks the picture of an angry God, and shows you a Father who rewards those who seek Him.',

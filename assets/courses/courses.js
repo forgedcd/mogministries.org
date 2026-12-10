@@ -579,19 +579,87 @@
   }
 
   // -------------------------------------------------------------- complete
+  // Formal date, e.g. "the tenth day of December in the year two thousand twenty-six"
+  function formalDate(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    const ord = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth', 'twenty-first', 'twenty-second', 'twenty-third', 'twenty-fourth', 'twenty-fifth', 'twenty-sixth', 'twenty-seventh', 'twenty-eighth', 'twenty-ninth', 'thirtieth', 'thirty-first'];
+    const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+    const two = (n) => (n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : ''));
+    const y = d.getFullYear(); const r = y % 100;
+    const year = `two thousand${r ? ' ' + two(r) : ''}`;
+    return `the ${ord[d.getDate()]} day of ${d.toLocaleDateString('en-US', { month: 'long' })} in the year ${year}`;
+  }
+  function sealSvg() {
+    const pts = []; const n = 72;
+    for (let i = 0; i < n * 2; i++) { const r = i % 2 ? 92 : 100; const t = (Math.PI * i) / n; pts.push(`${(100 + r * Math.cos(t)).toFixed(2)},${(100 + r * Math.sin(t)).toFixed(2)}`); }
+    return `<svg class="cx-cert__seal" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <radialGradient id="cxSealG" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#f6e3a1"/><stop offset=".45" stop-color="#d8b34a"/><stop offset=".8" stop-color="#a5801f"/><stop offset="1" stop-color="#7a5c12"/></radialGradient>
+        <path id="cxSealArc" d="M100,100 m-66,0 a66,66 0 1,1 132,0 a66,66 0 1,1 -132,0"/>
+      </defs>
+      <polygon points="${pts.join(' ')}" fill="url(#cxSealG)"/>
+      <circle cx="100" cy="100" r="84" fill="none" stroke="#7a5c12" stroke-width="1.2"/>
+      <circle cx="100" cy="100" r="79" fill="none" stroke="#fbeec4" stroke-width=".8" opacity=".8"/>
+      <circle cx="100" cy="100" r="53" fill="none" stroke="#7a5c12" stroke-width="1.2"/>
+      <circle cx="100" cy="100" r="49" fill="none" stroke="#fbeec4" stroke-width=".6" opacity=".7"/>
+      <text font-family="Cinzel, serif" font-size="13" font-weight="700" fill="#4a3706"><textPath href="#cxSealArc" startOffset="0" textLength="405" lengthAdjust="spacing">MOG MINISTRIES ✦ ONLINE COURSES ✦</textPath></text>
+      <image href="./assets/img/mog-shield.png" x="76" y="69" width="48" height="62"/>
+    </svg>`;
+  }
   function certificate(course) {
-    return `<div class="cx-cert" id="cx-cert">
-      <div class="cx-cert__frame">
-        <img class="cx-cert__logo" src="./assets/img/mog-logo.png" alt="MOG Ministries" width="1400" height="411" />
-        <p class="cx-cert__kicker">Certificate of Completion</p>
-        <p class="cx-cert__this">This certifies that</p>
-        <p class="cx-cert__name">${esc(state.user.name)}</p>
-        <p class="cx-cert__this">has completed the course</p>
+    const name = state.user.name.trim();
+    const nameSize = name.length > 30 ? 'is-xl' : name.length > 22 ? 'is-lg' : '';
+    const done = completedOn(course);
+    const year = new Date(done || Date.now()).getFullYear();
+    const certNo = `MOG-${(course.code || course.id.slice(0, 2)).toUpperCase()}-${year}-${String(state.user.id).padStart(5, '0')}`;
+    return `<div class="cx-cert" id="cx-cert" role="img" aria-label="Certificate of completion for ${esc(name)}, ${esc(course.title)}">
+      <svg class="cx-cert__border" viewBox="0 0 1100 850" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="cxGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a6a17"/><stop offset=".5" stop-color="#d8b34a"/><stop offset="1" stop-color="#8a6a17"/></linearGradient>
+          <pattern id="cxGuil" width="18" height="18" patternUnits="userSpaceOnUse">
+            <circle cx="9" cy="9" r="8.2" fill="none" stroke="#b08d2e" stroke-width=".55" opacity=".75"/>
+            <circle cx="0" cy="0" r="8.2" fill="none" stroke="#b08d2e" stroke-width=".55" opacity=".75"/>
+            <circle cx="18" cy="0" r="8.2" fill="none" stroke="#b08d2e" stroke-width=".55" opacity=".75"/>
+            <circle cx="0" cy="18" r="8.2" fill="none" stroke="#b08d2e" stroke-width=".55" opacity=".75"/>
+            <circle cx="18" cy="18" r="8.2" fill="none" stroke="#b08d2e" stroke-width=".55" opacity=".75"/>
+          </pattern>
+          <mask id="cxBand"><rect x="0" y="0" width="1100" height="850" fill="#000"/><rect x="30" y="30" width="1040" height="790" fill="#fff"/><rect x="52" y="52" width="996" height="746" fill="#000"/></mask>
+        </defs>
+        <rect x="16" y="16" width="1068" height="818" fill="none" stroke="url(#cxGold)" stroke-width="4"/>
+        <rect x="24" y="24" width="1052" height="802" fill="none" stroke="url(#cxGold)" stroke-width="1"/>
+        <rect x="0" y="0" width="1100" height="850" fill="url(#cxGuil)" mask="url(#cxBand)"/>
+        <rect x="30" y="30" width="1040" height="790" fill="none" stroke="#b08d2e" stroke-width="1"/>
+        <rect x="52" y="52" width="996" height="746" fill="none" stroke="#b08d2e" stroke-width="1"/>
+        <rect x="60" y="60" width="980" height="730" fill="none" stroke="url(#cxGold)" stroke-width="2.2"/>
+        ${[[41, 41], [1059, 41], [41, 809], [1059, 809]].map(([x, y]) => `<g transform="translate(${x} ${y})"><rect x="-17" y="-17" width="34" height="34" fill="#f8f3e6" stroke="url(#cxGold)" stroke-width="1.5"/><path d="M0-12 L12 0 L0 12 L-12 0Z" fill="url(#cxGold)"/><path d="M0-6 L6 0 L0 6 L-6 0Z" fill="#f8f3e6"/></g>`).join('')}
+      </svg>
+      <img class="cx-cert__water" src="./assets/img/mog-shield.png" alt="" aria-hidden="true" />
+      <div class="cx-cert__body">
+        <img class="cx-cert__crest" src="./assets/img/mog-shield.png" alt="" width="320" height="411" />
+        <p class="cx-cert__inst">MOG Ministries</p>
+        <p class="cx-cert__dept">Online Courses</p>
+        <p class="cx-cert__title"><span></span>Certificate of Completion<span></span></p>
+        <p class="cx-cert__text">This is to certify that</p>
+        <p class="cx-cert__name ${nameSize}">${esc(name)}</p>
+        <p class="cx-cert__text">having faithfully completed every requirement of the course of study</p>
         <p class="cx-cert__course">${esc(course.title)}</p>
         <p class="cx-cert__sub">${esc(course.subtitle)}</p>
+        <p class="cx-cert__text">is awarded this certificate on ${esc(formalDate(done))}.</p>
         <div class="cx-cert__foot">
-          <div><span class="cx-cert__line">${esc(course.instructor)}</span><span class="cx-cert__cap">Instructor, MOG Ministries</span></div>
-          <div><span class="cx-cert__line">${esc(fmtDate(completedOn(course)))}</span><span class="cx-cert__cap">Date completed</span></div>
+          <div class="cx-cert__sig">
+            <span class="cx-cert__sign">${esc(course.instructor)}</span>
+            <span class="cx-cert__rule"></span>
+            <span class="cx-cert__who">${esc(course.instructor)}</span>
+            <span class="cx-cert__role">Instructor, MOG Ministries</span>
+          </div>
+          <div class="cx-cert__center">${sealSvg()}<p class="cx-cert__no">Certificate No. ${esc(certNo)}</p></div>
+          <div class="cx-cert__sig">
+            <span class="cx-cert__datev">${esc(fmtDate(done))}</span>
+            <span class="cx-cert__rule"></span>
+            <span class="cx-cert__who">Date of Completion</span>
+            <span class="cx-cert__role">All ${course.sections.length} sections completed</span>
+          </div>
         </div>
       </div>
     </div>`;
@@ -606,7 +674,13 @@
         ${certificate(course)}
         <div class="btn-row cx-noprint"><button type="button" class="btn btn--gold" data-print>Print or save certificate</button><a class="btn btn--outline" href="#/c/${course.id}/work">View my coursework</a><a class="btn btn--ghost" href="#/">Back to courses</a></div>
       </div></section>`,
-      bind() { $('[data-print]').addEventListener('click', () => { document.body.classList.add('cx-printing-cert'); window.print(); setTimeout(() => document.body.classList.remove('cx-printing-cert'), 500); }); },
+      bind() {
+        $('[data-print]').addEventListener('click', () => {
+          const pg = document.createElement('style'); pg.textContent = '@page { size: 11in 8.5in; margin: 0; }'; document.head.appendChild(pg);
+          document.body.classList.add('cx-printing-cert'); window.print();
+          setTimeout(() => { document.body.classList.remove('cx-printing-cert'); pg.remove(); }, 500);
+        });
+      },
     };
   }
 
