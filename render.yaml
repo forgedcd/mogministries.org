@@ -41,5 +41,8 @@ services:
         source: /class-two
         destination: /class-two.html
       - type: rewrite
+        source: /courses
+        destination: /courses.html
+      - type: rewrite
         source: /testimony
         destination: /testimony.html

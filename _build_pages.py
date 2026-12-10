@@ -16,6 +16,7 @@ AMZ_UNFOR = "https://www.amazon.com/unForgiveness-Forgive-When-They-Deserve/dp/B
 NAV = [
     ("index.html", "Home"),
     ("audio-books.html", "Audio Books"),
+    ("courses.html", "Courses"),
     ("give.html", "Give"),
     ("merch.html", "MOG Merch"),
 ]
@@ -84,6 +85,7 @@ FOOTER = """    </main>
             <ul role="list">
               <li><a href="./index.html">Home</a></li>
               <li><a href="./audio-books.html">Audio Books</a></li>
+              <li><a href="./courses.html">Courses</a></li>
               <li><a href="./give.html">Give</a></li>
               <li><a href="./merch.html">MOG Merch</a></li>
               <li><a href="./sow.html">Sow a Seed</a></li>
@@ -797,3 +799,31 @@ build(
     "yard-teaching-1600.webp",
     _vbody(),
 )
+
+# ==========================================================================
+# COURSES (interactive, accounts via the MOG courses API)
+# ==========================================================================
+courses_body = """      <div id="course-app" aria-live="polite" aria-busy="true">
+        <noscript><div class="shell section"><p>Our online courses need JavaScript turned on.</p></div></noscript>
+      </div>
+"""
+build(
+    "courses.html",
+    "Courses | MOG Ministries",
+    "Free online courses from MOG Ministries. Work through each lesson section by section, save your answers, and earn a certificate.",
+    "chapel-teaching-1600.webp",
+    courses_body,
+)
+_cp = ROOT / "courses.html"
+_ch = _cp.read_text(encoding="utf-8")
+_ch = _ch.replace(
+    '    <link rel="stylesheet" href="./style.css" />\n',
+    '    <link rel="stylesheet" href="./style.css" />\n    <link rel="stylesheet" href="./assets/courses/courses.css?v=1" />\n    <meta name="mog-courses-api" content="https://mog-courses-api-nbse.onrender.com" />\n',
+    1,
+)
+_ch = _ch.replace(
+    '    <script src="./app.js" defer></script>\n',
+    '    <script src="./app.js" defer></script>\n    <script src="./assets/courses/rewarder.js?v=1" defer></script>\n    <script src="./assets/courses/courses.js?v=1" defer></script>\n',
+    1,
+)
+_cp.write_text(_ch, encoding="utf-8")
