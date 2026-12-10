@@ -231,7 +231,7 @@
     return {
       html: `
       <section class="cx-hero cx-hero--course">
-        <div class="cx-hero__media" aria-hidden="true"><img src="${course.image}" alt="" width="1600" height="2133" /></div>
+        <div class="cx-hero__media" aria-hidden="true"><img src="${course.image}" alt=""${course.imagePos ? ` style="object-position:${course.imagePos}"` : ''} width="1600" height="2133" /></div>
         <div class="shell">
           <p class="eyebrow">${esc(course.series)}</p>
           <h1 class="cx-hero__title">${esc(course.title)}</h1>
@@ -247,7 +247,7 @@
           <p class="cx-lede">${esc(course.summary)}</p>
           <ul class="cx-ticks" role="list">
             <li>Read each section, then pass a short check to unlock the next one. The lesson is hidden while you answer.</li>
-            <li>Quizzes, matching, word cards, reflections, and a closing prayer.</li>
+            <li>Quizzes, matching, reflections, and a closed-book final assessment.</li>
             <li>Your answers save as you go. Pick it up on any device.</li>
             <li>Finish the final assessment to earn your certificate.</li>
           </ul>
@@ -670,7 +670,7 @@
       html: `<section class="section section--tight"><div class="shell shell--narrow cx-done">
         <p class="eyebrow">Course complete</p>
         <h1 class="cx-hero__title">Well done, ${esc(state.user.name.split(' ')[0])}.</h1>
-        <p class="cx-lede">You finished <strong>${esc(course.title)}</strong>. Go back to the picture of God you wrote down in section 3 and see how it has changed. Then keep seeking Him. He rewards it.</p>
+        <p class="cx-lede">You finished <strong>${esc(course.title)}</strong>. ${esc(course.completeNote || '')}</p>
         ${certificate(course)}
         <div class="btn-row cx-noprint"><button type="button" class="btn btn--gold" data-print>Print or save certificate</button><a class="btn btn--outline" href="#/c/${course.id}/work">View my coursework</a><a class="btn btn--ghost" href="#/">Back to courses</a></div>
       </div></section>`,

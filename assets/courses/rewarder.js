@@ -1,5 +1,5 @@
 /* Course content: "God Is a Rewarder" — lecture by Frank Ortega.
-   Block types: p, scripture, list, callout, h. Activity types: quiz, reflect, match, cards, prayer, checklist. */
+   Block types: p, scripture, list, callout, h. Activity types: quiz, reflect, match, checklist. */
 window.MOG_COURSES = window.MOG_COURSES || {};
 window.MOG_COURSES.rewarder = {
   id: 'rewarder',
@@ -9,9 +9,10 @@ window.MOG_COURSES.rewarder = {
   instructor: 'Frank Ortega',
   code: 'RW',
   text: 'Hebrews 11:6',
-  length: 'About 50 minutes · 10 sections',
+  length: 'About 40 minutes · 8 sections',
   summary: 'Your picture of God determines your practice of prayer. Not your discipline, not your willpower, not your schedule. This course walks through Hebrews 11:6, breaks the picture of an angry God, and shows you a Father who rewards those who seek Him.',
   image: './assets/img/chapel-teaching-1600.webp',
+  completeNote: 'Go back to the picture of God you wrote down in section 3 and see how it has changed. Then keep seeking Him. He rewards it.',
   copyright: 'Scripture quotations marked NIV are taken from The Holy Bible, New International Version®, NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.® Used by permission. All rights reserved worldwide.',
   sections: [
     {
@@ -189,43 +190,6 @@ window.MOG_COURSES.rewarder = {
         reflect: [
           { id: 'operating', label: 'The picture of God that actually governs my behavior is…', required: true },
           { id: 'discussion', label: 'Discussion question: If you believed God was a rewarder every time you opened your Bible, how would your week change?', required: true }
-        ]
-      }
-    },
-    {
-      id: 's8',
-      title: 'Closing Prayer',
-      kicker: 'Pray',
-      minutes: 4,
-      blocks: [
-        { t: 'p', html: 'Read this prayer out loud if you can. Make it yours.' },
-        { t: 'prayer', html: 'Father, I thank You that unstoppable Christians believe You are a rewarder of those who earnestly seek You. Right now, I lift up every person in this room and ask for a tangible encounter in the mighty name of Jesus &mdash; one they do not have to believe only by faith, but one they can sense. Uproot every foul thought we have of You as Father, and replace it. Let us see You as a rewarder. Let us not feel condemnation when we come to prayer, as if You will shame us or guilt us. I command every mindset built on that lie to be broken now in Jesus&rsquo; name. Reveal to us who You really are, and show us how You see us &mdash; fearfully and wonderfully made, the righteousness of Christ, holy, pure, perfect. And I thank You that when we believe You are real and believe You are good, it will change how we approach You and how often. Make us people who pray without ceasing and eat the scroll, because we know that You are good. In Jesus&rsquo; name, amen.' }
-      ],
-      activity: {
-        type: 'prayer',
-        title: 'Pray it',
-        button: 'Amen. I prayed this.',
-        reflect: [
-          { id: 'prayer', label: 'Your own prayer (optional). Tell God what you want Him to break in you.', required: false }
-        ]
-      }
-    },
-    {
-      id: 's9',
-      title: 'Key Terms',
-      kicker: 'Word study',
-      minutes: 3,
-      blocks: [
-        { t: 'p', html: 'Four words carry this whole lecture. Tap each card to flip it.' }
-      ],
-      activity: {
-        type: 'cards',
-        title: 'Flip all four cards',
-        cards: [
-          { front: 'earnestly seek', greek: 'ἐκζητέω · ekzēteō', strongs: 'G1567', back: 'To search out, pursue deliberately.' },
-          { front: 'rewarder', greek: 'μισθαποδότης · misthapodotēs', strongs: 'G3406', back: 'One who pays wages, gives back.' },
-          { front: 'wrath', greek: 'ὀργή · orgē', strongs: 'G3709', back: 'Settled opposition to sin, satisfied in Christ.' },
-          { front: 'joy', greek: 'χαρά · chara', strongs: 'G5479', back: 'Gladness, the natural fruit of God’s goodness.' }
         ]
       }
     },
