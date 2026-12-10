@@ -818,12 +818,12 @@ _cp = ROOT / "courses.html"
 _ch = _cp.read_text(encoding="utf-8")
 _ch = _ch.replace(
     '    <link rel="stylesheet" href="./style.css" />\n',
-    '    <link rel="stylesheet" href="./style.css" />\n    <link rel="stylesheet" href="./assets/courses/courses.css?v=1" />\n    <meta name="mog-courses-api" content="https://mog-courses-api-nbse.onrender.com" />\n',
+    '    <link rel="stylesheet" href="./style.css" />\n    <link rel="stylesheet" href="./assets/courses/courses.css?v=2" />\n    <meta name="mog-courses-api" content="https://mog-courses-api-nbse.onrender.com" />\n',
     1,
 )
 _ch = _ch.replace(
     '    <script src="./app.js" defer></script>\n',
-    '    <script src="./app.js" defer></script>\n    <script src="./assets/courses/rewarder.js?v=1" defer></script>\n    <script src="./assets/courses/courses.js?v=1" defer></script>\n',
+    '    <script src="./app.js" defer></script>\n    <script src="./assets/courses/rewarder.js?v=2" defer></script>\n    <script src="./assets/courses/courses.js?v=2" defer></script>\n',
     1,
 )
 _cp.write_text(_ch, encoding="utf-8")

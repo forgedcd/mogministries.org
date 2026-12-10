@@ -47,7 +47,13 @@
   const isDone = (courseId, sid) => Boolean(cp(courseId)[sid] && cp(courseId)[sid].completed);
   const doneCount = (course) => course.sections.filter((s) => isDone(course.id, s.id)).length;
   const pct = (course) => Math.round((doneCount(course) / course.sections.length) * 100);
-  const unlocked = (course, idx) => idx === 0 || isDone(course.id, course.sections[idx - 1].id) || isDone(course.id, course.sections[idx].id);
+  // While a closed-book assessment is underway, every other section stays locked until it is submitted.
+  const closedBookActive = (course) => course.sections.find((s) => s.activity.closedBook && !isDone(course.id, s.id) && sec(course.id, s.id).data.startedAt);
+  const unlocked = (course, idx) => {
+    const cb = closedBookActive(course);
+    if (cb) return course.sections[idx] === cb;
+    return idx === 0 || isDone(course.id, course.sections[idx - 1].id) || isDone(course.id, course.sections[idx].id);
+  };
   const nextIndex = (course) => {
     const i = course.sections.findIndex((s) => !isDone(course.id, s.id));
     return i === -1 ? course.sections.length - 1 : i;
@@ -111,6 +117,9 @@
     let view;
     if (!a) view = viewCatalog();
     else if (a === 'signin' || a === 'signup') view = viewAuth(a, params.get('next') || '#/my');
+    else if (a === 'confirm' && b) view = viewConfirm(b);
+    else if (a === 'forgot') view = viewForgot();
+    else if (a === 'reset' && b) view = viewReset(b);
     else if (a === 'my') view = requireAuth(viewMy);
     else if (a === 'account') view = requireAuth(viewAccount);
     else if (a === 'c' && COURSES[b]) {
@@ -147,9 +156,19 @@
         <a href="#/" class="cx-bar__home"><span class="cx-bar__mark" aria-hidden="true"></span>MOG Courses</a>
         <nav class="cx-bar__nav" aria-label="Courses">${who}</nav>
       </div></div>
+      ${state.user && !state.user.emailVerified ? `<div class="cx-verify" role="status"><div class="shell cx-verify__inner">
+        <p><strong>Confirm your email.</strong> We sent a link to ${esc(state.user.email)}. Check your inbox and spam folder.</p>
+        <button type="button" class="cx-verify__btn" data-resend>Resend email</button></div></div>` : ''}
       <div class="cx-view ${wide ? 'cx-view--wide' : ''}">${inner}</div>`;
   }
-  function bindShell() {}
+  function bindShell() {
+    const b = $('[data-resend]'); if (!b) return;
+    b.addEventListener('click', async () => {
+      b.disabled = true; b.textContent = 'Sending…';
+      try { const r = await api('POST', '/api/confirm/resend'); if (r.already) { state.user.emailVerified = true; render(); return; } b.textContent = 'Sent. Check your inbox'; }
+      catch (e) { b.textContent = e.message; setTimeout(() => { b.disabled = false; b.textContent = 'Resend email'; }, 6000); }
+    });
+  }
 
   // --------------------------------------------------------------- catalog
   function courseCard(course) {
@@ -227,7 +246,7 @@
           <h2 class="cx-h2">What this course is about</h2>
           <p class="cx-lede">${esc(course.summary)}</p>
           <ul class="cx-ticks" role="list">
-            <li>Read each section, then finish a short activity to unlock the next one.</li>
+            <li>Read each section, then pass a short check to unlock the next one. The lesson is hidden while you answer.</li>
             <li>Quizzes, matching, word cards, reflections, and a closing prayer.</li>
             <li>Your answers save as you go. Pick it up on any device.</li>
             <li>Finish the final assessment to earn your certificate.</li>
@@ -262,7 +281,10 @@
 
   function activityHtml(course, s) {
     const a = s.activity; const d = sec(course.id, s.id).data;
-    let out = `<div class="cx-activity" data-activity><div class="cx-activity__head"><p class="eyebrow">Your turn</p><h2 class="cx-activity__title">${esc(a.title)}</h2></div>`;
+    if (a.type === 'quiz' || a.type === 'match') return reflectBlock(a, d) + checkCardHtml(course, s);
+    if (a.closedBook && !d.startedAt) return closedBookIntro(a);
+    let out = `<div class="cx-activity" data-activity><div class="cx-activity__head"><p class="eyebrow">${a.closedBook ? 'Closed book' : 'Your turn'}</p><h2 class="cx-activity__title">${esc(a.title)}</h2></div>`;
+    if (a.closedBook) out += `<p class="cx-hint">The lesson sections are locked until you submit. Answer from what you have learned. Your answers save as you type.</p>`;
     if (a.type === 'quiz') {
       d.quiz ||= {};
       out += a.questions.map((q, qi) => {
@@ -305,10 +327,46 @@
     return out + '</div>';
   }
 
+  const passNeed = (a) => (a.type === 'match' ? a.pairs.length : Math.ceil(a.questions.length * 2 / 3));
+  const MATCH_MISSES = 1; // wrong matches allowed before the check ends
+  const checkTotal = (a) => (a.type === 'match' ? a.pairs.length : a.questions.length);
+  function reflectBlock(a, d) {
+    if (!a.reflect) return '';
+    d.reflect ||= {};
+    return `<div class="cx-activity" data-activity><div class="cx-activity__head"><p class="eyebrow">Reflect</p><h2 class="cx-activity__title">In your own words</h2></div>
+      <div class="cx-reflects">${a.reflect.map((r) => `<label class="cx-reflect"><span class="cx-reflect__label">${esc(r.label)}${r.required ? '' : ' <span class="cx-opt-tag">Optional</span>'}</span>
+      <textarea rows="4" data-reflect="${r.id}" placeholder="Write your answer here…">${esc(d.reflect[r.id] || '')}</textarea></label>`).join('')}</div></div>`;
+  }
+  function checkCardHtml(course, s) {
+    const a = s.activity; const c = sec(course.id, s.id).data.check || {};
+    const n = checkTotal(a); const last = (c.history || []).slice(-1)[0];
+    let body;
+    if (c.passed || isDone(course.id, s.id)) {
+      body = c.passed
+        ? `<p class="cx-exam__result is-pass"><span class="cx-tag cx-tag--done">Passed</span> ${a.type === 'match' ? `All ${n} matched${c.misses ? ` with ${c.misses} miss` : ''}` : `${c.score} of ${n} correct`} on attempt ${c.attempts}.</p>`
+        : `<p class="cx-exam__result is-pass"><span class="cx-tag cx-tag--done">Passed</span></p>`;
+    } else {
+      const rules = a.type === 'match'
+        ? [`Match ${n} pairs with no more than ${MATCH_MISSES} wrong match.`, 'The lesson is hidden while you match.', 'Both lists are shuffled every attempt.']
+        : [`${n} questions, one at a time. Get at least ${passNeed(a)} right to pass.`, 'The lesson is hidden while you answer, and you can’t go back to a question.', 'Questions and answers are shuffled every attempt.'];
+      body = `<ul class="cx-exam__rules" role="list">${rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+        ${last ? `<p class="cx-exam__result is-fail">Last attempt: ${last.abandoned ? 'left before finishing' : a.type === 'match' ? 'too many wrong matches' : `${last.score} of ${n}`}. Read the lesson again, then try once more.</p>` : ''}
+        <button type="button" class="btn btn--gold btn--lg" data-start-check>${c.attempts ? 'Retake the check' : 'I’m ready. Start the check'}</button>
+        <p class="cx-muted cx-exam__note">Read the whole lesson first. Once you start, the lesson goes away until you finish.</p>`;
+    }
+    return `<div class="cx-activity cx-exam" data-checkcard><div class="cx-activity__head"><p class="eyebrow">Check your understanding</p><h2 class="cx-activity__title">${esc(a.title)}</h2></div>${body}</div>`;
+  }
+  function closedBookIntro(a) {
+    return `<div class="cx-activity cx-exam"><div class="cx-activity__head"><p class="eyebrow">Closed book</p><h2 class="cx-activity__title">${esc(a.title)}</h2></div>
+      <ul class="cx-exam__rules" role="list"><li>${a.reflect.length} written questions about the whole course.</li><li>Once you start, every other section locks until you submit.</li><li>Your answers save as you type, so you can come back and finish later.</li></ul>
+      <button type="button" class="btn btn--gold btn--lg" data-start-final>Start the final assessment</button></div>`;
+  }
+  const shuffle = (arr) => { const x = arr.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+
   function activityDone(s, d) {
     const a = s.activity;
-    if (a.type === 'quiz' && !a.questions.every((q, qi) => d.quiz && d.quiz[qi] === q.answer)) return false;
-    if (a.type === 'match' && (!d.matched || d.matched.length < a.pairs.length)) return false;
+    if ((a.type === 'quiz' || a.type === 'match') && !(d.check && d.check.passed)) return false;
+    if (a.closedBook && !d.startedAt) return false;
     if (a.type === 'cards' && (!d.flipped || d.flipped.length < a.cards.length)) return false;
     if (a.type === 'checklist' && (!d.checks || d.checks.length < a.items.length)) return false;
     if (a.type === 'prayer' && !d.prayed) return false;
@@ -317,8 +375,9 @@
   }
   function remainingHint(s, d) {
     const a = s.activity;
-    if (a.type === 'quiz' && !a.questions.every((q, qi) => d.quiz && d.quiz[qi] === q.answer)) return 'Answer every question correctly to continue.';
-    if (a.type === 'match' && (!d.matched || d.matched.length < a.pairs.length)) return 'Match all the pairs to continue.';
+    if (a.reflect) for (const r of a.reflect) if (r.required && !a.closedBook && ((d.reflect && d.reflect[r.id]) || '').trim().length < (r.min || 10)) return 'Write a short answer for each required question to continue.';
+    if ((a.type === 'quiz' || a.type === 'match') && !(d.check && d.check.passed)) return 'Pass the check to continue.';
+    if (a.closedBook && !d.startedAt) return 'Start the assessment to continue.';
     if (a.type === 'cards' && (!d.flipped || d.flipped.length < a.cards.length)) return 'Flip every card to continue.';
     if (a.type === 'checklist' && (!d.checks || d.checks.length < a.items.length)) return 'Check off each step to continue.';
     if (a.type === 'prayer' && !d.prayed) return 'Pray the prayer, then tap Amen to continue.';
@@ -340,6 +399,106 @@
         <a class="cx-side__work" href="#/c/${course.id}/work">View my coursework →</a>
       </details>
     </aside>`;
+  }
+
+  function runCheck(course, s, idx) {
+    const a = s.activity; const st = sec(course.id, s.id); const d = st.data;
+    const c = (d.check ||= { attempts: 0, history: [] });
+    c.attempts = (c.attempts || 0) + 1;
+    const attempt = { at: new Date().toISOString(), abandoned: true, score: 0 };
+    c.history = (c.history || []).concat(attempt).slice(-20);
+    saveSection(course.id, s.id, false);
+    const main = $('.cx-main'); const player = $('.cx-player');
+    player.classList.add('is-checking');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const n = checkTotal(a);
+    const head = (k) => `<header class="cx-main__head"><p class="eyebrow">${esc(s.title)} · Check · Attempt ${c.attempts}</p>
+      <h1 class="cx-main__title">${k}</h1><p class="cx-meta">The lesson is hidden until you finish.<span class="cx-save" data-save-status data-kind="idle"></span></p></header>`;
+    const leave = `<div class="cx-exam__leave"><button type="button" class="btn btn--ghost" data-leave>Leave the check</button></div>`;
+    const bindLeave = () => { const l = $('[data-leave]'); if (l) l.addEventListener('click', () => { if (confirm('Leave the check? This attempt will not count, and you will start over next time.')) render(); }); };
+
+    const finish = async (score, passed, extra) => {
+      Object.assign(attempt, { abandoned: false, score, passed }, extra || {});
+      if (passed) Object.assign(c, { passed: true, score, passedAt: attempt.at }, extra || {});
+      await saveSection(course.id, s.id, false);
+      const ok = passed && activityDone(s, d);
+      const last = idx === course.sections.length - 1;
+      main.innerHTML = head(passed ? 'You passed.' : 'Not this time.') + `<div class="cx-activity cx-exam">
+        <p class="cx-exam__score">${a.type === 'match' ? (passed ? `All ${n} matched` : `Too many wrong matches`) : `${score} <span>of ${n}</span>`}</p>
+        <p class="cx-lede">${passed
+          ? (ok ? 'Well done. You can move on to the next section.' : 'Well done. Head back to the section to finish the rest of it.')
+          : (a.type === 'match' ? `You can miss ${MATCH_MISSES} at most.` : `You need ${passNeed(a)} of ${n} to pass.`) + ' Read the lesson again, then take the check once more. The questions will be shuffled.'}</p>
+        <div class="btn-row">${passed
+          ? (ok ? `<button type="button" class="btn btn--gold btn--lg" data-continue>${last ? 'Finish course' : 'Complete & continue →'}</button>` : '') + `<button type="button" class="btn ${ok ? 'btn--ghost' : 'btn--gold'}" data-back>Back to the section</button>`
+          : `<button type="button" class="btn btn--gold btn--lg" data-back>Review the lesson</button>`}</div></div>`;
+      $('[data-back]').addEventListener('click', () => render());
+      const cont = $('[data-continue]');
+      if (cont) cont.addEventListener('click', async () => {
+        cont.disabled = true; cont.textContent = 'Saving…';
+        if (await saveSection(course.id, s.id, true)) go(last ? `#/c/${course.id}/complete` : `#/c/${course.id}/${idx + 2}`);
+        else { cont.disabled = false; cont.textContent = 'Try again'; }
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
+
+    if (a.type === 'quiz') {
+      const order = shuffle(a.questions.map((_, i) => i));
+      let pos = 0; let score = 0;
+      const ask = () => {
+        const qi = order[pos]; const q = a.questions[qi];
+        const opts = shuffle(q.options.map((_, i) => i));
+        main.innerHTML = head(`Question ${pos + 1} <span class="cx-exam__of">of ${n}</span>`) + `
+          <div class="cx-exam__track" aria-hidden="true">${order.map((_, i) => `<span class="${i < pos ? 'is-done' : i === pos ? 'is-now' : ''}"></span>`).join('')}</div>
+          <div class="cx-activity cx-exam"><fieldset class="cx-q" data-q>
+            <legend>${esc(q.q)}</legend>
+            <div class="cx-q__opts">${opts.map((oi) => `<button type="button" class="cx-opt" data-opt="${oi}">${esc(q.options[oi])}</button>`).join('')}</div>
+            <p class="cx-q__fb" aria-live="polite"></p>
+          </fieldset><div class="cx-exam__next" data-next></div></div>${leave}`;
+        bindLeave();
+        const fs = $('[data-q]');
+        fs.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-opt]'); if (!btn || btn.disabled) return;
+          const oi = +btn.dataset.opt; const right = oi === q.answer;
+          if (right) score++;
+          $$('[data-opt]', fs).forEach((b) => { b.disabled = true; });
+          btn.classList.add(right ? 'is-right' : 'is-wrong-pick');
+          $('.cx-q__fb', fs).innerHTML = right ? `<strong>Correct.</strong> ${esc(q.explain)}` : '<strong>Not quite.</strong> That one is locked in. Keep going.';
+          const lastQ = pos === n - 1;
+          $('[data-next]').innerHTML = `<button type="button" class="btn btn--gold" data-go>${lastQ ? 'See my results' : 'Next question →'}</button>`;
+          $('[data-go]').addEventListener('click', () => { if (lastQ) finish(score, score >= passNeed(a)); else { pos++; ask(); window.scrollTo({ top: 0, behavior: 'instant' }); } });
+          $('[data-go]').focus();
+        });
+      };
+      ask();
+    } else {
+      const left = shuffle(a.pairs.map((_, i) => i)); const right = shuffle(a.pairs.map((_, i) => i));
+      if (right.every((v, i) => v === left[i]) && n > 1) right.push(right.shift());
+      let misses = 0; const matched = [];
+      main.innerHTML = head('Match the pairs') + `<div class="cx-activity cx-exam">
+        <p class="cx-hint">${esc(a.prompt)}</p>
+        <div class="cx-match" data-match>
+          <div class="cx-match__col">${left.map((i) => `<button type="button" class="cx-chip" data-left="${i}">${esc(a.pairs[i].a)}</button>`).join('')}</div>
+          <div class="cx-match__col">${right.map((i) => `<button type="button" class="cx-chip cx-chip--b" data-right="${i}">${esc(a.pairs[i].b)}</button>`).join('')}</div>
+        </div><p class="cx-q__fb" data-match-fb aria-live="polite">0 of ${n} matched · ${MATCH_MISSES} miss allowed</p></div>${leave}`;
+      bindLeave();
+      const m = $('[data-match]'); let pick = null;
+      m.addEventListener('click', (e) => {
+        const btn = e.target.closest('button'); if (!btn || btn.disabled) return;
+        if (btn.dataset.left != null) { $$('[data-left]', m).forEach((b) => b.classList.remove('is-picked')); pick = +btn.dataset.left; btn.classList.add('is-picked'); return; }
+        const fb = $('[data-match-fb]');
+        if (pick == null) { fb.textContent = 'Tap an instruction on the left first.'; return; }
+        const r = +btn.dataset.right; const lb = $(`[data-left="${pick}"]`, m);
+        if (r === pick) {
+          matched.push(r); [lb, btn].forEach((b) => { b.classList.remove('is-picked'); b.classList.add('is-matched'); b.disabled = true; }); pick = null;
+          fb.textContent = `${matched.length} of ${n} matched · ${MATCH_MISSES - misses} miss${MATCH_MISSES - misses === 1 ? '' : 'es'} left`;
+          if (matched.length === n) setTimeout(() => finish(n, true, { misses }), 500);
+        } else {
+          misses++; btn.classList.add('is-wrong'); setTimeout(() => btn.classList.remove('is-wrong'), 600);
+          if (misses > MATCH_MISSES) { $$('button', m).forEach((b) => { b.disabled = true; }); setTimeout(() => finish(matched.length, false, { misses }), 700); return; }
+          fb.textContent = `Not a match. ${MATCH_MISSES - misses} miss${MATCH_MISSES - misses === 1 ? '' : 'es'} left.`;
+        }
+      });
+    }
   }
 
   function viewSection(course, idx) {
@@ -376,49 +535,14 @@
         const d = st.data; const a = s.activity;
         const refreshFoot = () => { $('[data-foot]').innerHTML = footer(); bindComplete(); };
         const changed = (immediate) => { if (immediate) saveSection(course.id, s.id, false); else queueSave(course.id, s.id); refreshFoot(); };
-        // quiz
-        $$('[data-q]').forEach((fs) => {
-          const qi = +fs.dataset.q; const q = a.questions[qi];
-          fs.addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-opt]'); if (!btn || btn.disabled) return;
-            const oi = +btn.dataset.opt; const fb = $('.cx-q__fb', fs);
-            d.quizFirst ||= {};
-            if (!(qi in d.quizFirst)) d.quizFirst[qi] = oi === q.answer;
-            if (oi === q.answer) {
-              d.quiz[qi] = oi; fs.classList.add('is-solved');
-              $$('[data-opt]', fs).forEach((b) => { b.disabled = true; b.classList.remove('is-wrong'); });
-              btn.classList.add('is-right');
-              fb.innerHTML = `<strong>Correct.</strong> ${esc(q.explain)}`;
-              changed(true);
-            } else {
-              btn.classList.add('is-wrong'); btn.disabled = true;
-              fb.innerHTML = 'Not quite. Read it again and try another answer.';
-              changed(true);
-            }
-          });
+        // graded check: the lesson is removed from the page while it runs
+        const startBtn = $('[data-start-check]');
+        if (startBtn) startBtn.addEventListener('click', () => runCheck(course, s, idx));
+        const startFinal = $('[data-start-final]');
+        if (startFinal) startFinal.addEventListener('click', async () => {
+          d.startedAt = new Date().toISOString(); startFinal.disabled = true;
+          await saveSection(course.id, s.id, false); render();
         });
-        // match
-        const m = $('[data-match]');
-        if (m) {
-          let pick = null;
-          m.addEventListener('click', (e) => {
-            const btn = e.target.closest('button'); if (!btn || btn.disabled) return;
-            if (btn.dataset.left != null) {
-              $$('[data-left]', m).forEach((b) => b.classList.remove('is-picked'));
-              pick = +btn.dataset.left; btn.classList.add('is-picked'); return;
-            }
-            if (pick == null) { $('[data-match-fb]').textContent = 'Tap an instruction on the left first.'; return; }
-            const r = +btn.dataset.right; const left = $(`[data-left="${pick}"]`, m);
-            if (r === pick) {
-              d.matched.push(r); [left, btn].forEach((b) => { b.classList.remove('is-picked'); b.classList.add('is-matched'); b.disabled = true; });
-              $('[data-match-fb]').innerHTML = d.matched.length === a.pairs.length ? '<strong>All matched.</strong> Every instruction produces a good outcome.' : `Yes. ${d.matched.length} of ${a.pairs.length} matched`;
-              pick = null; changed(true);
-            } else {
-              btn.classList.add('is-wrong'); setTimeout(() => btn.classList.remove('is-wrong'), 600);
-              $('[data-match-fb]').textContent = 'Not that one. Try another outcome.';
-            }
-          });
-        }
         // cards
         $$('[data-card]').forEach((btn) => btn.addEventListener('click', () => {
           const i = +btn.dataset.card; btn.classList.toggle('is-flipped'); btn.setAttribute('aria-pressed', btn.classList.contains('is-flipped'));
@@ -492,12 +616,12 @@
       const st = cp(course.id)[s.id]; const d = (st && st.data) || {}; const a = s.activity;
       const open = unlocked(course, i);
       let body = '';
-      if (a.type === 'quiz') {
-        const first = d.quizFirst || {}; const answered = Object.keys(first).length;
-        const right = Object.values(first).filter(Boolean).length;
-        body += answered ? `<p class="cx-work__stat">Quiz: ${right} of ${a.questions.length} right on the first try</p>` : '';
+      if ((a.type === 'quiz' || a.type === 'match') && d.check && d.check.attempts) {
+        const c = d.check;
+        body += c.passed
+          ? `<p class="cx-work__stat">Check passed: ${a.type === 'match' ? `all ${a.pairs.length} pairs matched` : `${c.score} of ${a.questions.length} correct`} on attempt ${c.attempts}</p>`
+          : `<p class="cx-work__stat">Check not passed yet · ${c.attempts} attempt${c.attempts === 1 ? '' : 's'}</p>`;
       }
-      if (a.type === 'match' && d.matched) body += `<p class="cx-work__stat">Matched ${d.matched.length} of ${a.pairs.length} pairs</p>`;
       if (a.type === 'cards' && d.flipped) body += `<p class="cx-work__stat">Studied ${d.flipped.length} of ${a.cards.length} key terms</p>`;
       if (a.type === 'checklist') body += `<ul class="cx-work__checks" role="list">${a.items.map((it, k) => `<li class="${(d.checks || []).includes(k) ? 'is-on' : ''}">${esc(it)}</li>`).join('')}</ul>`;
       if (a.type === 'prayer' && d.prayed) body += `<p class="cx-work__stat">Prayed the closing prayer on ${esc(fmtDate(d.prayedAt))}</p>`;
@@ -560,7 +684,7 @@
           <p class="cx-form__err" role="alert" data-err></p>
           <button class="btn btn--gold btn--lg btn--block" type="submit">${up ? 'Create account' : 'Sign in'}</button>
           <p class="cx-form__alt">${other}</p>
-          ${up ? '' : '<p class="cx-form__alt cx-muted">Forgot your password? Email <a href="mailto:Support@mogministries.org?subject=Course%20password%20help">Support@mogministries.org</a> and we will help you get back in.</p>'}
+          ${up ? '<p class="cx-form__alt cx-muted">We will email you a link to confirm your account.</p>' : '<p class="cx-form__alt"><a href="#/forgot">Forgot your password?</a></p>'}
         </form>
       </div></section>`,
       bind() {
@@ -581,6 +705,88 @@
             location.hash = next;
           } catch (ex) {
             err.textContent = ex.message; btn.disabled = false; btn.textContent = up ? 'Create account' : 'Sign in';
+          }
+        });
+      },
+    };
+  }
+
+  const tokenFromHash = (t) => decodeURIComponent(t || '').replace(/[^A-Za-z0-9_-]/g, '');
+  function viewConfirm(raw) {
+    const token = tokenFromHash(raw);
+    return {
+      html: `<section class="section section--tight"><div class="shell shell--narrow cx-msg" data-confirm>
+        <p class="eyebrow">Confirm email</p><h1 class="cx-hero__title cx-hero__title--sm">Confirming your email…</h1></div></section>`,
+      async bind() {
+        const box = $('[data-confirm]');
+        try {
+          const r = await api('POST', '/api/confirm', { token });
+          if (state.user && state.user.id === r.user.id) state.user.emailVerified = true;
+          box.innerHTML = `<p class="eyebrow">Confirm email</p><h1 class="cx-hero__title cx-hero__title--sm">You’re confirmed, ${esc(r.user.name.split(' ')[0])}.</h1>
+            <p class="cx-lede">Your email is confirmed and your account is all set.</p>
+            <div class="btn-row">${state.user ? '<a class="btn btn--gold btn--lg" href="#/my">Go to my courses</a>' : '<a class="btn btn--gold btn--lg" href="#/signin">Sign in</a>'}</div>`;
+          const v = document.querySelector('.cx-verify'); if (v && state.user && state.user.emailVerified) v.remove();
+        } catch (e) {
+          const done = state.user && state.user.emailVerified;
+          box.innerHTML = `<p class="eyebrow">Confirm email</p><h1 class="cx-hero__title cx-hero__title--sm">${done ? 'You’re already confirmed.' : 'That link didn’t work.'}</h1>
+            <p class="cx-lede">${done ? 'Your email is confirmed. You’re good to go.' : esc(e.message) + (state.user ? ' Use the Resend email button at the top for a new link.' : ' Sign in and we can send you a new one.')}</p>
+            <div class="btn-row"><a class="btn btn--gold" href="${state.user ? '#/my' : '#/signin'}">${state.user ? 'Go to my courses' : 'Sign in'}</a></div>`;
+        }
+      },
+    };
+  }
+  function viewForgot() {
+    return {
+      html: `<section class="section section--tight"><div class="shell cx-auth">
+        <div class="cx-auth__intro"><p class="eyebrow">Password help</p>
+          <h1 class="cx-hero__title cx-hero__title--sm">Forgot your <span class="gold-text">password?</span></h1>
+          <p class="cx-lede">Enter the email you signed up with. We will send you a link to choose a new password. Your progress stays saved.</p></div>
+        <form class="cx-form" data-forgot novalidate>
+          <label class="cx-field"><span>Email</span><input name="email" type="email" autocomplete="email" required inputmode="email" /></label>
+          <p class="cx-form__err" role="alert" data-err></p>
+          <button class="btn btn--gold btn--lg btn--block" type="submit">Send reset link</button>
+          <p class="cx-form__alt"><a href="#/signin">Back to sign in</a></p>
+        </form></div></section>`,
+      bind() {
+        const f = $('[data-forgot]');
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault(); const err = $('[data-err]'); const btn = $('button[type=submit]', f);
+          const email = f.email.value.trim(); err.textContent = '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Please enter a valid email address.'; return; }
+          btn.disabled = true; btn.textContent = 'Sending…';
+          try {
+            await api('POST', '/api/forgot', { email });
+            f.innerHTML = `<h2 class="cx-h3">Check your email</h2><p class="cx-lede">If there is an account for <strong>${esc(email)}</strong>, a reset link is on its way. It works for 1 hour. Check your spam folder too.</p><p class="cx-form__alt"><a href="#/signin">Back to sign in</a></p>`;
+          } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Send reset link'; }
+        });
+      },
+    };
+  }
+  function viewReset(raw) {
+    const token = tokenFromHash(raw);
+    return {
+      html: `<section class="section section--tight"><div class="shell cx-auth">
+        <div class="cx-auth__intro"><p class="eyebrow">Password help</p>
+          <h1 class="cx-hero__title cx-hero__title--sm">Choose a <span class="gold-text">new password.</span></h1>
+          <p class="cx-lede">Pick something at least 8 characters long. Your progress and coursework stay just as they are.</p></div>
+        <form class="cx-form" data-reset novalidate>
+          <label class="cx-field"><span>New password <em>(at least 8 characters)</em></span><input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label class="cx-field"><span>Type it again</span><input name="password2" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <p class="cx-form__err" role="alert" data-err></p>
+          <button class="btn btn--gold btn--lg btn--block" type="submit">Save new password</button>
+        </form></div></section>`,
+      bind() {
+        const f = $('[data-reset]');
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault(); const err = $('[data-err]'); const btn = $('button[type=submit]', f); err.textContent = '';
+          if (f.password.value.length < 8) { err.textContent = 'Your new password needs at least 8 characters.'; return; }
+          if (f.password.value !== f.password2.value) { err.textContent = 'Those two passwords don’t match.'; return; }
+          btn.disabled = true; btn.textContent = 'Saving…';
+          try {
+            const r = await api('POST', '/api/reset', { token, password: f.password.value });
+            setToken(r.token); state.user = r.user; await loadMe(); location.hash = '#/my';
+          } catch (ex) {
+            err.innerHTML = esc(ex.message) + ' <a href="#/forgot">Send a new link</a>'; btn.disabled = false; btn.textContent = 'Save new password';
           }
         });
       },

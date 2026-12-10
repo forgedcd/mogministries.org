@@ -234,10 +234,11 @@ window.MOG_COURSES.rewarder = {
       kicker: 'Assessment',
       minutes: 10,
       blocks: [
-        { t: 'p', html: 'Answer each question in your own words. There are no trick questions. Your answers are saved to your coursework as you type, and finishing this section completes the course.' }
+        { t: 'p', html: 'This is a closed-book assessment. Answer each question in your own words from what you have learned. There are no trick questions. Your answers save to your coursework as you type, and submitting this section completes the course.' }
       ],
       activity: {
         type: 'reflect',
+        closedBook: true,
         title: 'Assessment questions',
         reflect: [
           { id: 'q1', label: '1. According to Hebrews 11:6, what two beliefs must a person hold before coming to God? Why is belief in God’s existence alone insufficient?', required: true, min: 20 },
